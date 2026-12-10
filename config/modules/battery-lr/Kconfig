@@ -1,0 +1,11 @@
+config ADV360_BATTERY_REPORT_LR
+    bool "Report left and right battery levels to the host as two labelled batteries"
+    depends on ZMK_SPLIT_ROLE_CENTRAL && ZMK_SPLIT_BLE_CENTRAL_BATTERY_LEVEL_FETCHING
+    depends on !BT_BAS && !ZMK_SPLIT_BLE_CENTRAL_BATTERY_LEVEL_PROXY
+    default y
+    help
+      Exposes two Battery Services from the central (left) half, one per half,
+      each with a Characteristic Presentation Format descriptor labelled
+      "left" / "right". Recent macOS shows these as "L xx% R yy%", like AirPods.
+      Zephyr's own BAS (CONFIG_BT_BAS) must be off: it adds a third, "main"
+      battery, which makes macOS collapse the display to a single level.

@@ -106,7 +106,9 @@ By default this keyboard has NKRO enabled, however for compatibility reasons the
 
 ## Battery reporting
 
-By default reporting the battery level over BLE is disabled as this can cause some computers to spontaneously wake up repeatedly. If you'd like to enable this functionality change `CONFIG_BT_BAS=n` to  `CONFIG_BT_BAS=y` in [adv360_left_defconfig](/config/boards/arm/adv360/adv360_left_defconfig#L58).
+This config reports both halves' battery levels over BLE, as two Battery Services labelled "left" and "right" (see [config/modules/battery-lr](/config/modules/battery-lr)). On recent macOS they show up like AirPods, as "L xx% R yy%", in Control Center / the Bluetooth menu. System Settings → Bluetooth shows only "Connected -", because it can't draw per-half levels for a keyboard. After flashing, remove and re-pair the keyboard on the Mac so it picks up the new services.
+
+Kinesis ships with battery reporting disabled, as it can cause some computers to spontaneously wake up repeatedly. To turn it off, set `CONFIG_ADV360_BATTERY_REPORT_LR=n` in [adv360_left_defconfig](/config/boards/arm/adv360/adv360_left_defconfig). Keep `CONFIG_BT_BAS=n` there: Zephyr's single unlabelled battery service makes macOS collapse the display to one level.
 
 ## Modifier indicator color
 

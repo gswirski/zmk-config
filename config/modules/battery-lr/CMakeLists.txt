@@ -1,0 +1,1 @@
+target_sources_ifdef(CONFIG_ADV360_BATTERY_REPORT_LR app PRIVATE src/battery_lr.c)

@@ -1,0 +1,4 @@
+name: battery-lr
+build:
+  cmake: .
+  kconfig: Kconfig
