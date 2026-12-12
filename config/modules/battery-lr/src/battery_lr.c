@@ -10,12 +10,14 @@
  */
 
 #include <zephyr/kernel.h>
+#include <zephyr/sys/atomic.h>
 #include <zephyr/bluetooth/gatt.h>
 #include <zephyr/bluetooth/uuid.h>
 #include <zephyr/logging/log.h>
 
 #include <zmk/battery.h>
 #include <zmk/event_manager.h>
+#include <zmk/workqueue.h>
 #include <zmk/events/battery_state_changed.h>
 
 LOG_MODULE_REGISTER(battery_lr, CONFIG_ZMK_LOG_LEVEL);
@@ -87,11 +89,43 @@ static void notify(const struct bt_gatt_attr *attr, uint8_t level) {
     }
 }
 
+/*
+ * bt_gatt_notify() can block indefinitely waiting for a free ACL TX buffer
+ * while the host link is backed up. The right half's level arrives on the
+ * system work queue, which also processes key scans from both halves, so
+ * notifying from there could stall the whole keyboard. Do every notify from
+ * ZMK's low-priority work queue instead; the listener only records the level.
+ */
+#define PENDING_LEFT BIT(0)
+#define PENDING_RIGHT BIT(1)
+
+static atomic_t pending;
+static atomic_t left_level;
+
+static void notify_work_handler(struct k_work *work) {
+    atomic_val_t todo = atomic_clear(&pending);
+
+    if (todo & PENDING_LEFT) {
+        notify(&bas_left.attrs[LEVEL_ATTR_IDX], (uint8_t)atomic_get(&left_level));
+    }
+    if (todo & PENDING_RIGHT) {
+        notify(&bas_right.attrs[LEVEL_ATTR_IDX], right_level);
+    }
+}
+
+static K_WORK_DEFINE(notify_work, notify_work_handler);
+
+static void schedule_notify(atomic_val_t which) {
+    atomic_or(&pending, which);
+    k_work_submit_to_queue(zmk_workqueue_lowprio_work_q(), &notify_work);
+}
+
 static int battery_lr_listener(const zmk_event_t *eh) {
     const struct zmk_battery_state_changed *local = as_zmk_battery_state_changed(eh);
     if (local) {
         LOG_DBG("Left battery %u%%", local->state_of_charge);
-        notify(&bas_left.attrs[LEVEL_ATTR_IDX], local->state_of_charge);
+        atomic_set(&left_level, local->state_of_charge);
+        schedule_notify(PENDING_LEFT);
         return ZMK_EV_EVENT_BUBBLE;
     }
 
@@ -100,7 +134,7 @@ static int battery_lr_listener(const zmk_event_t *eh) {
     if (periph && periph->source == 0) { /* the Adv360 has one peripheral: the right half */
         LOG_DBG("Right battery %u%%", periph->state_of_charge);
         right_level = periph->state_of_charge;
-        notify(&bas_right.attrs[LEVEL_ATTR_IDX], right_level);
+        schedule_notify(PENDING_RIGHT);
     }
 
     return ZMK_EV_EVENT_BUBBLE;

@@ -3,6 +3,7 @@ config ADV360_BATTERY_REPORT_LR
     depends on ZMK_SPLIT_ROLE_CENTRAL && ZMK_SPLIT_BLE_CENTRAL_BATTERY_LEVEL_FETCHING
     depends on !BT_BAS && !ZMK_SPLIT_BLE_CENTRAL_BATTERY_LEVEL_PROXY
     default y
+    select ZMK_LOW_PRIORITY_WORK_QUEUE
     help
       Exposes two Battery Services from the central (left) half, one per half,
       each with a Characteristic Presentation Format descriptor labelled
